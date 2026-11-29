@@ -32,16 +32,21 @@ public class TimeService
         return ToLocal(utcTime.Value);
     }
 
+    // Next 5 Methods are for the CRUD functionality
+
+
+    /// <summary>Read all entries</summary>
+
     public async Task<List<TimeEntry>> GetAllAsync()
     {
         return await _db.TimeEntries.AsNoTracking().ToListAsync();
     }
-
+    /// <summary>Read by id</summary>
     public async Task<TimeEntry?> GetByIdAsync(int id)
     {
         return await _db.TimeEntries.FindAsync(id);
     }
-
+    /// <summary>Adds new entries</summary>
     public async Task<TimeEntry> AddAsync(TimeEntry entry)
     {
         ValidateTimeRange(entry);
@@ -53,7 +58,7 @@ public class TimeService
         await _db.SaveChangesAsync();
         return entry;
     }
-
+    /// <summary>Updates entries</summary>
     public async Task<bool> UpdateAsync(int id, TimeEntry entry)
     {
         ValidateTimeRange(entry);
@@ -70,7 +75,7 @@ public class TimeService
         await _db.SaveChangesAsync();
         return true;
     }
-
+    /// <summary>Deletes entries</summary>
     public async Task<bool> DeleteAsync(int id)
     {
         var entry = await _db.TimeEntries.FindAsync(id);
