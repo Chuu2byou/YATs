@@ -1,10 +1,11 @@
 @inject DialogService DialogService
 @using Yet_Another_Timesaver.Backend
 
-<RadzenTemplateForm class="app-page" TItem="TimeEntry" Data="@model" Submit=@OnSubmit>
+<RadzenTemplateForm class="app-page" TItem="TimeEntry" Data="@timeEntry" Submit=@OnSubmit>
     <RadzenStack Gap="1rem">
         @if (!string.IsNullOrEmpty(errorMessage))
         {
+            @*Error Dialog, that triggers when an Error Message occours*@
             <RadzenAlert AlertStyle="AlertStyle.Danger" Variant="Variant.Flat" Shade="Shade.Lighter"
                          Size="AlertSize.Small" ShowIcon="true" Close=@(() => errorMessage = null)>
                 @errorMessage
@@ -12,17 +13,17 @@
         }
         <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Wrap="FlexWrap.Wrap">
             <RadzenLabel Text="Title" Style="width: 4rem;" />
-            <RadzenTextBox @bind-Value="@model.Description" Name="Text" Style="width: 12rem;" />
+            <RadzenTextBox @bind-Value="@timeEntry.Description" Name="Text" Style="width: 12rem;" />
             <RadzenRequiredValidator Component="Text" Text="Title is required" />
         </RadzenStack>
         <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Wrap="FlexWrap.Wrap">
             <RadzenLabel Text="Start" Style="width: 4rem;" />
-            <RadzenDatePicker @bind-Value="@model.StartTime" Name="Start" ShowTime="true" Style="width: 12rem;" />
+            <RadzenDatePicker @bind-Value="@timeEntry.StartTime" Name="Start" ShowTime="true" Style="width: 12rem;" />
             <RadzenRequiredValidator Component="Start" Text="Start is required" />
         </RadzenStack>
         <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Wrap="FlexWrap.Wrap">
             <RadzenLabel Text="End" Style="width: 4rem;" />
-            <RadzenDatePicker Name="End" @bind-Value="@model.EndTime" ShowTime="true" Style="width: 12rem;" />
+            <RadzenDatePicker Name="End" @bind-Value="@timeEntry.EndTime" ShowTime="true" Style="width: 12rem;" />
             <RadzenRequiredValidator Component="End" Text="End is required" />
         </RadzenStack>
         <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.End">
