@@ -38,6 +38,7 @@ builder.Services.AddLocalization(options => options.ResourcesPath = "Resources")
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 builder.Services.AddScoped<TimeService>();
+builder.Services.AddScoped<NotificationService>();
 
 var supportedLanguages = new[] { "en", "de" };
 
@@ -60,6 +61,7 @@ if (!app.Environment.IsDevelopment())
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
     app.UseHsts();
 }
+
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseHttpsRedirection();
 
@@ -84,60 +86,60 @@ app.UseAntiforgery();
 app.MapStaticAssets();
 
 app.MapPost("/account/login", async (
-    HttpContext context,
-    IAntiforgery antiforgery,
-    AppDbContext db) =>
-{
-    await antiforgery.ValidateRequestAsync(context);
-
-    var form = await context.Request.ReadFormAsync();
-
-    var username = form["username"].ToString();
-    var password = form["password"].ToString();
-
-    var user = await db.Users.SingleOrDefaultAsync(u => u.Name == username);
-
-    if (user is null || user.Password != password)
+        HttpContext context,
+        IAntiforgery antiforgery,
+        AppDbContext db) =>
     {
-        return Results.Redirect("/login?error=1");
-    }
+        await antiforgery.ValidateRequestAsync(context);
 
-    var claims = new[]
-    {
-        new Claim(ClaimTypes.Name, user.Name),
-        new Claim(ClaimTypes.NameIdentifier, user.UserId.ToString())
-    };
+        var form = await context.Request.ReadFormAsync();
 
-    var identity = new ClaimsIdentity(
-        claims,
-        CookieAuthenticationDefaults.AuthenticationScheme);
+        var username = form["username"].ToString();
+        var password = form["password"].ToString();
 
-    var principal = new ClaimsPrincipal(identity);
+        var user = await db.Users.SingleOrDefaultAsync(u => u.Name == username);
 
-    await context.SignInAsync(
-        CookieAuthenticationDefaults.AuthenticationScheme,
-        principal,
-        new AuthenticationProperties
+        if (user is null || user.Password != password)
         {
-            IsPersistent = true
-        });
+            return Results.Redirect("/login?error=1");
+        }
 
-    return Results.Redirect("/");
-})
-.AllowAnonymous();
+        var claims = new[]
+        {
+            new Claim(ClaimTypes.Name, user.Name),
+            new Claim(ClaimTypes.NameIdentifier, user.UserId.ToString())
+        };
+
+        var identity = new ClaimsIdentity(
+            claims,
+            CookieAuthenticationDefaults.AuthenticationScheme);
+
+        var principal = new ClaimsPrincipal(identity);
+
+        await context.SignInAsync(
+            CookieAuthenticationDefaults.AuthenticationScheme,
+            principal,
+            new AuthenticationProperties
+            {
+                IsPersistent = true
+            });
+
+        return Results.Redirect("/");
+    })
+    .AllowAnonymous();
 
 app.MapPost("/account/logout", async (
-    HttpContext context,
-    IAntiforgery antiforgery) =>
-{
-    await antiforgery.ValidateRequestAsync(context);
+        HttpContext context,
+        IAntiforgery antiforgery) =>
+    {
+        await antiforgery.ValidateRequestAsync(context);
 
-    await context.SignOutAsync(
-        CookieAuthenticationDefaults.AuthenticationScheme);
+        await context.SignOutAsync(
+            CookieAuthenticationDefaults.AuthenticationScheme);
 
-    return Results.Redirect("/login");
-})
-.AllowAnonymous();
+        return Results.Redirect("/login");
+    })
+    .AllowAnonymous();
 
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();

@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Yet_Another_Timesaver.Backend;
 
+/// <summary>Manages time entries and time zone conversions.</summary>
 public class TimeService
 {
     private static readonly TimeZoneInfo AppZone =
@@ -59,6 +60,8 @@ public class TimeService
 
     public async Task<TimeEntry> AddAsync(TimeEntry entry)
     {
+        ValidateTimeRange(entry);
+
         entry.Id = 0;
         entry.UserId = await GetCurrentUserIdAsync();
         entry.StartTime = ToUtc(entry.StartTime);
@@ -71,6 +74,8 @@ public class TimeService
     public async Task<bool> UpdateAsync(int id, TimeEntry entry)
     {
         var userId = await GetCurrentUserIdAsync();
+        ValidateTimeRange(entry);
+
         var savedEntry = await _db.TimeEntries.FindAsync(id);
         if (savedEntry is null || savedEntry.UserId != userId)
         {
@@ -96,6 +101,14 @@ public class TimeService
         _db.TimeEntries.Remove(entry);
         await _db.SaveChangesAsync();
         return true;
+    }
+
+    private static void ValidateTimeRange(TimeEntry entry)
+    {
+        if (entry.EndTime.HasValue && entry.EndTime.Value <= entry.StartTime)
+        {
+            throw new InvalidTimeRangeException("The end time must be after the start time.");
+        }
     }
 
     private static DateTime ToUtc(DateTime localTime) =>
