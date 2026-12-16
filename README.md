@@ -71,6 +71,20 @@ dotnet run --project "Yet Another Timesaver"
 
 Standardmäßig ist die Anwendung unter `https://localhost:7230` bzw. `http://localhost:5083` erreichbar.
 
+## Tests
+
+Die .NET-Unit-Tests verwenden eine In-Memory-Datenbank und benötigen kein PostgreSQL. Sie prüfen:
+
+- `TimeService`: Einträge anlegen, laden, aktualisieren und löschen; Verhalten bei fehlenden IDs und ungültigen Zeitbereichen.
+- Zeitumrechnung: UTC und Berliner Ortszeit im Winter und Sommer sowie Zeitpunkte an den Sommerzeit-Umstellungen; offene Endzeiten bleiben leer.
+- Zeiterfassungskomponente mit bUnit: Starten, Beenden und Wiederherstellen offener Sitzungen, Löschen einer aktiven Sitzung sowie Tages- und Wochensummen mit Anzeige des heutigen Eintrags.
+
+```bash
+dotnet test YATs.slnx
+```
+
+Die Tests prüfen keine PostgreSQL-Integration, Authentifizierung oder Kalenderansichten im Browser.
+
 ### Anmeldung
 
 Aktuell ist ein fest codierter Test-Zugang hinterlegt (nur für Entwicklung, `Program.cs`):
