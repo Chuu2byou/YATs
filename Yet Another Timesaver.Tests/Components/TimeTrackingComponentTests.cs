@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 using Yet_Another_Timesaver.Backend;
 using Yet_Another_Timesaver.Components.Pages;
+using Yet_Another_Timesaver.Tests;
 
 namespace Yet_Another_Timesaver.Tests.Components;
 
@@ -18,7 +19,7 @@ public sealed class TimeTrackingComponentTests
         await using var db = new AppDbContext(dbOptions);
         await using var context = new BunitContext();
         context.JSInterop.Mode = JSRuntimeMode.Loose;
-        var timeService = new TimeService(db);
+        var timeService = new TimeService(db, new TestAuthenticationStateProvider());
         context.Services.AddSingleton(timeService);
         var today = timeService.Today;
         var monday = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
@@ -78,7 +79,7 @@ public sealed class TimeTrackingComponentTests
         await using var db = new AppDbContext(dbOptions);
         await using var context = new BunitContext();
         context.JSInterop.Mode = JSRuntimeMode.Loose;
-        var timeService = new TimeService(db);
+        var timeService = new TimeService(db, new TestAuthenticationStateProvider());
         context.Services.AddSingleton(timeService);
         await timeService.AddAsync(new TimeEntry
         {
@@ -108,7 +109,7 @@ public sealed class TimeTrackingComponentTests
         await using var db = new AppDbContext(dbOptions);
         await using var context = new BunitContext();
         context.JSInterop.Mode = JSRuntimeMode.Loose;
-        context.Services.AddSingleton(new TimeService(db));
+        context.Services.AddSingleton(new TimeService(db, new TestAuthenticationStateProvider()));
 
         var component = context.Render<TimeTracking>();
 
@@ -144,9 +145,10 @@ public sealed class TimeTrackingComponentTests
         await using var db = new AppDbContext(dbOptions);
         await using var context = new BunitContext();
         context.JSInterop.Mode = JSRuntimeMode.Loose;
-        context.Services.AddSingleton(new TimeService(db));
+        context.Services.AddSingleton(new TimeService(db, new TestAuthenticationStateProvider()));
         db.TimeEntries.Add(new TimeEntry
         {
+            UserId = 1,
             Description = "Existing work session",
             StartTime = new DateTime(2025, 1, 15, 8, 30, 0, DateTimeKind.Utc)
         });

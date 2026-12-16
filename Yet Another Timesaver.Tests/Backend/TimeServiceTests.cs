@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Xunit;
 using Yet_Another_Timesaver.Backend;
+using Yet_Another_Timesaver.Tests;
 
 namespace Yet_Another_Timesaver.Tests.Backend;
 
@@ -15,7 +16,7 @@ public sealed class TimeServiceTests : IDisposable
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
             .Options;
         _db = new AppDbContext(options);
-        _timeService = new TimeService(_db);
+        _timeService = new TimeService(_db, new TestAuthenticationStateProvider());
     }
 
     [Theory]
