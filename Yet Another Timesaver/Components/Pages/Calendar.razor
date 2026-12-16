@@ -12,6 +12,7 @@
                  SlotSelect=@OnSlotSelect AppointmentSelect=@OnTimeEntrySelect
                  AppointmentRender=@OnTimeEntryRender SlotRender=@OnSlotRender
                  AppointmentMove=@OnTimeEntryMove AppointmentResize=@OnTimeEntryResize>
+    @* A Navigation Template is used as a wrapper for the Scheduler Header Components, because it doesn't have a built-in header *@
     <NavigationTemplate>
         <RadzenStack Orientation="Orientation.Horizontal" Gap="0.75rem" AlignItems="AlignItems.Center">
             <RadzenButton Icon="add" Text="New" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Info" Click=@CreateTimeBooking />
@@ -25,6 +26,7 @@
             </RadzenSelectBar>
         </RadzenStack>
     </NavigationTemplate>
+@* Notifies the Scheduler, that it these are part of it and should be rendered accordingly*@
     <ChildContent>
         <RadzenWeekView @ref=@weekView StartTime="@dayStart" EndTime="@dayEnd" />
         <RadzenMonthView @ref=@monthView />

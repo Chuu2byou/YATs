@@ -4,9 +4,10 @@
 
 <RadzenTemplateForm class="app-page"
                     TItem="TimeEntry"
-                    Data="@model"
+                    Data="@editedTimeEntry"
                     Submit=@OnSubmit>
     <RadzenStack Gap="1rem">
+        @*Error Dialog, that triggers when an Error Message occours*@
         @if (!string.IsNullOrEmpty(errorMessage))
         {
             <RadzenAlert AlertStyle="AlertStyle.Danger" Variant="Variant.Flat" Shade="Shade.Lighter"
@@ -16,17 +17,17 @@
         }
         <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Wrap="FlexWrap.Wrap">
             <RadzenLabel Text="Title" Style="width: 6rem;" />
-            <RadzenTextBox @bind-Value="@model.Description" Name="Description" Style="width: 12rem;" />
+            <RadzenTextBox @bind-Value="@editedTimeEntry.Description" Name="Description" Style="width: 12rem;" />
             <RadzenRequiredValidator Component="Description" Text="Title is required" />
         </RadzenStack>
         <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Wrap="FlexWrap.Wrap">
             <RadzenLabel Text="Start" Style="width: 6rem;" />
-            <RadzenDatePicker @bind-Value="@model.StartTime" Name="StartTime" ShowTime="true" Style="width: 12rem;" />
+            <RadzenDatePicker @bind-Value="@editedTimeEntry.StartTime" Name="StartTime" ShowTime="true" Style="width: 12rem;" />
             <RadzenRequiredValidator Component="StartTime" Text="Start is required" />
         </RadzenStack>
         <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Wrap="FlexWrap.Wrap">
             <RadzenLabel Text="End" Style="width: 6rem;" />
-            <RadzenDatePicker Name="EndTime" @bind-Value="@model.EndTime" ShowTime="true" Style="width: 12rem;" />
+            <RadzenDatePicker Name="EndTime" @bind-Value="@editedTimeEntry.EndTime" ShowTime="true" Style="width: 12rem;" />
             <RadzenRequiredValidator Component="EndTime" Text="End is required" />
         </RadzenStack>
         <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.SpaceBetween" AlignItems="AlignItems.Center">
