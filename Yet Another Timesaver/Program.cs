@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Localization;
-using Microsoft.EntityFrameworkCore;
 using Radzen;
 using Yet_Another_Timesaver.Backend;
 using Yet_Another_Timesaver.Components;
@@ -35,8 +34,7 @@ builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddRadzenComponents();
 builder.Services.AddLocalization(options => options.ResourcesPath = "Resources");
 
-builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+builder.Services.AddAppDbContext(builder.Configuration, builder.Environment);
 builder.Services.AddScoped<TimeService>();
 builder.Services.AddScoped<NotificationService>();
 
