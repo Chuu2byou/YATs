@@ -112,6 +112,7 @@ Bei jedem Push auf `main` baut der GitHub-Actions-Workflow (`.github/workflows`)
 
 - Entwicklung in eigenen Branches, Änderungen per Pull Request nach `main`.
 - Der Code-Stil wird über `.editorconfig` vorgegeben (z. B. UTF-8 ohne BOM, file-scoped Namespaces).
+- Der Lint-Workflow prüft mit `dotnet format --verify-no-changes --severity error`; Formatfehler einschließlich Kommentar- und Leerraumänderungen blockieren ihn, Analyzer-Warnungen nicht.
 
 ## Lizenz
 
