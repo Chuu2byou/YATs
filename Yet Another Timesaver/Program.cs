@@ -43,6 +43,19 @@ builder.Services.AddScoped<NotificationService>();
 var supportedLanguages = new[] { "en", "de" };
 
 var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    db.Database.Migrate();
+
+    if (!db.Users.Any())
+    {
+        db.Users.Add(new User { Name = "admin", Password = "Start123" });
+        db.SaveChanges();
+    }
+}
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
@@ -74,7 +87,8 @@ app.MapStaticAssets();
 
 app.MapPost("/account/login", async (
         HttpContext context,
-        IAntiforgery antiforgery) =>
+        IAntiforgery antiforgery,
+        AppDbContext db) =>
     {
         await antiforgery.ValidateRequestAsync(context);
 
@@ -83,18 +97,17 @@ app.MapPost("/account/login", async (
         var username = form["username"].ToString();
         var password = form["password"].ToString();
 
-        const string testUsername = "admin";
-        const string testPassword = "Start123";
+        var user = await db.Users.SingleOrDefaultAsync(u => u.Name == username);
 
-        if (username != testUsername || password != testPassword)
+        if (user is null || user.Password != password)
         {
             return Results.Redirect("/login?error=1");
         }
 
         var claims = new[]
         {
-            new Claim(ClaimTypes.Name, testUsername),
-            new Claim(ClaimTypes.NameIdentifier, "test-admin")
+            new Claim(ClaimTypes.Name, user.Name),
+            new Claim(ClaimTypes.NameIdentifier, user.UserId.ToString())
         };
 
         var identity = new ClaimsIdentity(
@@ -114,7 +127,6 @@ app.MapPost("/account/login", async (
         return Results.Redirect("/");
     })
     .AllowAnonymous();
-
 
 app.MapPost("/account/logout", async (
         HttpContext context,
