@@ -29,59 +29,94 @@ jobs:
         shell: bash
         run: |
           set +e
-          output=$(dotnet format "${{ env.PROJECT_PATH }}" --verify-no-changes --verbosity normal 2>&1)
-          status=$?
+          output=$(dotnet format "${{ env.PROJECT_PATH }}" --verify-no-changes --severity error --verbosity normal 2>&1)
+          format_status=$?
+          set -e
+
+          printf '%s\n' "$output"
+
+          escape_annotation_property() {
+            local value=$1
+            value=${value//'%'/'%25'}
+            value=${value//$'\r'/'%0D'}
+            value=${value//$'\n'/'%0A'}
+            value=${value//':'/'%3A'}
+            value=${value//','/'%2C'}
+            printf '%s' "$value"
+          }
+
+          escape_annotation_data() {
+            local value=$1
+            value=${value//'%'/'%25'}
+            value=${value//$'\r'/'%0D'}
+            value=${value//$'\n'/'%0A'}
+            printf '%s' "$value"
+          }
+
+          escape_table_cell() {
+            local value=$1
+            value=${value//\\/\\\\}
+            value=${value//|/\\|}
+            value=${value//'`'/'&#96;'}
+            printf '%s' "$value"
+          }
 
           prefix="${GITHUB_WORKSPACE:-$PWD}/$(dirname "${{ env.PROJECT_PATH }}")/"
-          errors=""
-          warnings=""
+          diagnostics=""
           annotations=""
-          matched=0
+          diagnostic_count=0
+          unparsed_output=0
 
           while IFS= read -r line; do
-            clean="${line#Warning: }"
-            clean="${clean#Error: }"
-            if [[ "$clean" =~ ^(.*)\(([0-9]+),[0-9]+\):\ (error|warning)\ ([A-Za-z0-9_]+):\ (.*)\ \[.*\]$ ]]; then
-              matched=1
-              path="${BASH_REMATCH[1]}"
-              line_no="${BASH_REMATCH[2]}"
-              severity="${BASH_REMATCH[3]}"
-              rule="${BASH_REMATCH[4]}"
-              message="${BASH_REMATCH[5]}"
-              file="${path#"$prefix"}"
-              if [ "$severity" = "error" ]; then
-                errors+=$(printf '| `%s:%s` | `%s` | %s |' "$file" "$line_no" "$rule" "$message")$'\n'
-                annotations+=$(printf '::error file=%s,line=%s::%s (%s)' "$path" "$line_no" "$message" "$rule")$'\n'
-              else
-                warnings+=$(printf '| `%s:%s` | `%s` | %s |' "$file" "$line_no" "$rule" "$message")$'\n'
-                annotations+=$(printf '::warning file=%s,line=%s::%s (%s)' "$path" "$line_no" "$message" "$rule")$'\n'
-              fi
+            clean=${line#Warning: }
+            clean=${clean#Error: }
+            if [[ "$clean" =~ ^(.*)\(([0-9]+),([0-9]+)\):[[:space:]]+(error|warning)[[:space:]]+([A-Za-z0-9_]+):[[:space:]]+(.*)$ ]]; then
+              path=${BASH_REMATCH[1]}
+              line_no=${BASH_REMATCH[2]}
+              column_no=${BASH_REMATCH[3]}
+              severity=${BASH_REMATCH[4]}
+              rule=${BASH_REMATCH[5]}
+              message=${BASH_REMATCH[6]}
+              message=${message% \[*\]}
+              file=${path#"$prefix"}
+
+              table_location=$(escape_table_cell "$file:$line_no:$column_no")
+              table_rule=$(escape_table_cell "$rule")
+              table_message=$(escape_table_cell "$message")
+              diagnostics+="| \`$table_location\` | \`$table_rule\` | $table_message |"$'\n'
+
+              annotation_path=$(escape_annotation_property "$path")
+              annotation_message=$(escape_annotation_data "$message ($rule)")
+              annotations+="::$severity file=$annotation_path,line=$line_no,col=$column_no::$annotation_message"$'\n'
+              diagnostic_count=$((diagnostic_count + 1))
+            elif [ -n "$line" ] && { [ "$format_status" -ne 0 ] || [[ "$line" == Warning:* || "$line" == Error:* ]]; }; then
+              unparsed_output=1
             fi
           done <<< "$output"
 
-          if [ "$status" -eq 0 ]; then
-            exit 0
+          if [ "$format_status" -eq 0 ]; then
+            summary='### ✅ dotnet format passed'
+          else
+            summary="### ❌ dotnet format failed (exit code $format_status)"
           fi
 
-          if [ -n "$errors" ] || [ "$matched" -eq 0 ]; then
-            body="### ❌ dotnet format failed"$'\n\n'
-            body+="| Datei : Zeile | Regel | Beschreibung |"$'\n'
-            body+="| :--- | :--- | :--- |"$'\n'
-            body+="$errors"
-            if [ "$matched" -eq 0 ]; then
-              body+=$'\n```text\n'"$output"$'\n```\n'
-            fi
-            printf '%s\n' "$body"
-            printf '%s\n' "$annotations"
-            printf '%s\n' "$body" >> "$GITHUB_STEP_SUMMARY"
-            exit 1
+          summary+=$'\n\n'
+          if [ "$diagnostic_count" -gt 0 ]; then
+            summary+="Found $diagnostic_count diagnostic(s)."$'\n\n'
+            summary+='| File : line : column | Rule | Description |'$'\n'
+            summary+='| :--- | :--- | :--- |'$'\n'
+            summary+="$diagnostics"
+          elif [ "$format_status" -eq 0 ]; then
+            summary+='No formatting errors were found.'$'\n'
           fi
 
-          body="### ⚠️ dotnet format notes (non-blocking)"$'\n\n'
-          body+="| Datei : Zeile | Regel | Beschreibung |"$'\n'
-          body+="| :--- | :--- | :--- |"$'\n'
-          body+="$warnings"
-          printf '%s\n' "$body"
-          printf '%s\n' "$annotations"
-          printf '%s\n' "$body" >> "$GITHUB_STEP_SUMMARY"
-          exit 0
+          if [ "$unparsed_output" -eq 1 ] || { [ "$format_status" -ne 0 ] && [ "$diagnostic_count" -eq 0 ]; }; then
+            summary+=$'\n#### Full formatter output\n\n```text\n'
+            summary+="$output"
+            summary+=$'\n```\n'
+          fi
+
+          printf '%s' "$annotations"
+          printf '%s\n' "$summary" >> "$GITHUB_STEP_SUMMARY"
+
+          exit "$format_status"
