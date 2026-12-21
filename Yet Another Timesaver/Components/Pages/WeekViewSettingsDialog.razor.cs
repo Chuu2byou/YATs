@@ -31,7 +31,8 @@ public partial class WeekViewSettingsDialog : ComponentBase
         changedSettings = new WeekViewSettings
         {
             StartDay = Settings.StartDay,
-            WorkWeekOnly = Settings.WorkWeekOnly
+            WorkWeekOnly = Settings.WorkWeekOnly,
+            ShouldWorkHours = Settings.ShouldWorkHours
         };
     }
 

@@ -1,34 +1,54 @@
 @page "/calendar"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using System.Globalization
 @using Yet_Another_Timesaver.Backend;
 @rendermode InteractiveServer
 @inject DialogService DialogService
 @inject NotificationService NotificationService
 
-<RadzenScheduler class="@SchedulerCssClass" @ref=@scheduler TItem="TimeEntry" Data=@TimeEntries
-                 StartProperty="StartTime" EndProperty="EndTime" TextProperty="Description"
-                 Date="@TimeService.Today"
-                 Culture="@weekViewCulture"
-                 SlotSelect=@OnSlotSelect AppointmentSelect=@OnTimeEntrySelect
-                 AppointmentRender=@OnTimeEntryRender SlotRender=@OnSlotRender
-                 AppointmentMove=@OnTimeEntryMove AppointmentResize=@OnTimeEntryResize>
-    @* A Navigation Template is used as a wrapper for the Scheduler Header Components, because it doesn't have a built-in header *@
-    <NavigationTemplate>
-        <RadzenStack Orientation="Orientation.Horizontal" Gap="0.75rem" AlignItems="AlignItems.Center">
-            <RadzenButton Icon="add" Text="New" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Info" Click=@CreateTimeBooking />
-            <RadzenButton Icon="settings" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Light" Variant="Variant.Flat"
-                          Click=@OpenWeekViewSettingsAsync title="Week view settings" />
-            <RadzenSelectBar TValue="int" Value=@selectedView Change=@OnViewChange Size="ButtonSize.Small">
-                <Items>
-                    <RadzenSelectBarItem Value="1" Text="Week" Icon="calendar_view_week" />
-                    <RadzenSelectBarItem Value="2" Text="Month" Icon="calendar_view_month" />
-                </Items>
-            </RadzenSelectBar>
-        </RadzenStack>
-    </NavigationTemplate>
-@* Notifies the Scheduler, that it these are part of it and should be rendered accordingly*@
-    <ChildContent>
-        <RadzenWeekView @ref=@weekView StartTime="@dayStart" EndTime="@dayEnd" />
-        <RadzenMonthView @ref=@monthView />
-    </ChildContent>
-</RadzenScheduler>
+@* Wrapper is only used as a query root for calendarLayout.js to locate ".rz-view-header" inside
+   the rendered scheduler. The progress bar starts as a normal sibling here, and is then moved
+   via. JS (see Calendar.razor.cs/OnAfterRenderAsync) to sit directly above the weekday header
+   row, without needing any height measurement or absolute positioning. *@
+<div class="calendar-scheduler-wrapper" @ref="schedulerWrapperRef">
+
+    <div class="week-progress-row" @ref="progressBarRef">
+        <div class="week-progress-header">
+            <span>This week's booked time</span>
+            <span>@weeklyBookedHours.ToString("0.#", CultureInfo.InvariantCulture)h / @weeklyTargetHours.ToString("0.#", CultureInfo.InvariantCulture)h (@weeklyProgressPercent.ToString("0", CultureInfo.InvariantCulture)%)</span>
+        </div>
+        <div class="week-progress-track">
+            <div class="week-progress-fill"
+                 style="width: @(weeklyProgressPercent.ToString("0.##", CultureInfo.InvariantCulture))%; background-color: @weeklyProgressColor;"></div>
+        </div>
+    </div>
+
+    <RadzenScheduler class="@SchedulerCssClass" @ref=@scheduler TItem="TimeEntry" Data=@TimeEntries
+                     StartProperty="StartTime" EndProperty="EndTime" TextProperty="Description"
+                     Date="@TimeService.Today"
+                     Culture="@weekViewCulture"
+                     SlotSelect=@OnSlotSelect AppointmentSelect=@OnTimeEntrySelect
+                     AppointmentRender=@OnTimeEntryRender SlotRender=@OnSlotRender
+                     AppointmentMove=@OnTimeEntryMove AppointmentResize=@OnTimeEntryResize>
+        @* A Navigation Template is used as a wrapper for the Scheduler Header Components, because it doesn't have a built-in header *@
+        <NavigationTemplate>
+            <RadzenStack Orientation="Orientation.Horizontal" Gap="0.75rem" AlignItems="AlignItems.Center">
+                <RadzenButton Icon="add" Text="New" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Info" Click=@CreateTimeBooking />
+                <RadzenButton Icon="settings" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Light" Variant="Variant.Flat"
+                              Click=@OpenWeekViewSettingsAsync title="Week view settings" />
+                <RadzenSelectBar TValue="int" Value=@selectedView Change=@OnViewChange Size="ButtonSize.Small">
+                    <Items>
+                        <RadzenSelectBarItem Value="1" Text="Week" Icon="calendar_view_week" />
+                        <RadzenSelectBarItem Value="2" Text="Month" Icon="calendar_view_month" />
+                    </Items>
+                </RadzenSelectBar>
+            </RadzenStack>
+        </NavigationTemplate>
+    @* Notifies the Scheduler, that it these are part of it and should be rendered accordingly*@
+        <ChildContent>
+            <RadzenWeekView @ref=@weekView StartTime="@dayStart" EndTime="@dayEnd" />
+            <RadzenMonthView @ref=@monthView />
+        </ChildContent>
+    </RadzenScheduler>
+
+</div>

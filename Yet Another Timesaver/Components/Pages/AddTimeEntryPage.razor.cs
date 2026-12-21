@@ -10,14 +10,14 @@ public partial class AddTimeEntryPage : ComponentBase
 
     [Parameter] public DateTime End { get; set; }
 
-    private readonly TimeEntry timeEntry = new();
+    private readonly TimeEntry addedTimeEntry = new();
     private string? errorMessage;
 
     // If an input changes the Start or End parameters, the time Entry updates accordingly
     protected override void OnParametersSet()
     {
-        timeEntry.StartTime = Start;
-        timeEntry.EndTime = End;
+        addedTimeEntry.StartTime = Start;
+        addedTimeEntry.EndTime = End;
     }
 
     private void OnSubmit(TimeEntry timeEntry)

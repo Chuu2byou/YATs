@@ -1,5 +1,9 @@
 ﻿@page "/"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@rendermode InteractiveServer
+
+@using Yet_Another_Timesaver.Backend
+@inject DialogService DialogService
 
 <PageTitle>Yet Another Timesaver</PageTitle>
 
@@ -13,9 +17,36 @@
          aria-hidden="true" />
 
     <div class="home-content">
-        <h1>Welcome to Yet Another Timesaver</h1>
 
-        <p>The Easiest time-recording tool of 2026</p>
+        <div class="home-header">
+            <div class="home-header-text">
+                <h1>Welcome to Yet Another Timesaver</h1>
+                <p>The Easiest time-recording tool of 2026</p>
+            </div>
+
+            <RadzenButton Icon="settings" Text="Work time settings" Size="ButtonSize.Small"
+                          ButtonStyle="ButtonStyle.Light" Variant="Variant.Flat"
+                          Click=@OpenWorkTimeSettingsAsync />
+        </div>
+
+        @* The year overview is read-only: it only visualizes booked vs. target hours per day.
+           No SlotSelect/AppointmentSelect handlers are wired up, so clicking a day has no effect.
+           Culture is pinned to English so the scheduler's day/month abbreviations always render
+           in English, regardless of the app's German localization support (see Home.razor.cs). *@
+        <RadzenScheduler @ref=@scheduler class="home-year-planner" TItem="TimeEntry" Data=@TimeEntries
+                         StartProperty="StartTime" EndProperty="EndTime" TextProperty="Description"
+                         Culture="@EnglishCulture"
+                         SlotRender=@OnSlotRender>
+            <RadzenYearPlannerView Text="Year Planner" />
+        </RadzenScheduler>
+
+        <div class="home-legend">
+            <span class="legend-item"><i class="legend-swatch legend-swatch--missing"></i>No booking</span>
+            <span class="legend-item"><i class="legend-swatch legend-swatch--light"></i>Partially booked</span>
+            <span class="legend-item"><i class="legend-swatch legend-swatch--medium"></i>Mostly booked</span>
+            <span class="legend-item"><i class="legend-swatch legend-swatch--full"></i>Target reached</span>
+        </div>
+
     </div>
 
 </div>
