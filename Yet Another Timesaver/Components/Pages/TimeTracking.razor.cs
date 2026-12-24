@@ -5,10 +5,9 @@ namespace Yet_Another_Timesaver.Components.Pages;
 
 /// <summary>Displays and manages the time tracking dashboard.</summary>
 public partial class TimeTracking
-{ 
+{
     [Inject]
     private TimeService TimeService { get; set; } = default!;
-
     private TimeEntry? currentTimeBooking;
     private bool IsWorking = false;
 
