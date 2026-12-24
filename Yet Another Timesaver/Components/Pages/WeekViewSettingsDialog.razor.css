@@ -1,6 +1,4 @@
-/* Resets the oversized global .rz-button styling (padding/border-radius/font-weight from app.css)
-   that otherwise bleeds into the tiny increment/decrement spin buttons of the
-   "Should-work hours per day" numeric input */
+/* Resets global .rz-button sizing so it doesn't bleed into the numeric spinner arrows */
 ::deep .rz-numeric button {
     padding: 0 0.25rem;
     border-radius: 0.25rem;

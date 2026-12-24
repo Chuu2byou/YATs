@@ -1,14 +1,12 @@
 ﻿@page "/"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
 @rendermode InteractiveServer
-
 @using Yet_Another_Timesaver.Backend
 @inject DialogService DialogService
 
 <PageTitle>Yet Another Timesaver</PageTitle>
 
 <div class="home-background">
-
     <div class="background-grid"></div>
     <div class="background-glow"></div>
     <img class="background-art"
@@ -17,22 +15,17 @@
          aria-hidden="true" />
 
     <div class="home-content">
-
         <div class="home-header">
             <div class="home-header-text">
                 <h1>Welcome to Yet Another Timesaver</h1>
                 <p>The Easiest time-recording tool of 2026</p>
             </div>
-
             <RadzenButton Icon="settings" Text="Work time settings" Size="ButtonSize.Small"
                           ButtonStyle="ButtonStyle.Light" Variant="Variant.Flat"
                           Click=@OpenWorkTimeSettingsAsync />
         </div>
 
-        @* The year overview is read-only: it only visualizes booked vs. target hours per day.
-           No SlotSelect/AppointmentSelect handlers are wired up, so clicking a day has no effect.
-           Culture is pinned to English so the scheduler's day/month abbreviations always render
-           in English, regardless of the app's German localization support (see Home.razor.cs). *@
+        @* Read-only year overview - no SlotSelect, clicking a day does nothing *@
         <RadzenScheduler @ref=@scheduler class="home-year-planner" TItem="TimeEntry" Data=@TimeEntries
                          StartProperty="StartTime" EndProperty="EndTime" TextProperty="Description"
                          Culture="@EnglishCulture"
@@ -46,7 +39,5 @@
             <span class="legend-item"><i class="legend-swatch legend-swatch--medium"></i>Mostly booked</span>
             <span class="legend-item"><i class="legend-swatch legend-swatch--full"></i>Target reached</span>
         </div>
-
     </div>
-
 </div>

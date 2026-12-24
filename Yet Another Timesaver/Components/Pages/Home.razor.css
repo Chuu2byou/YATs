@@ -1,20 +1,12 @@
 .home-background {
     position: relative;
     isolation: isolate;
-
     width: calc(100% + 3rem);
     min-height: 100vh;
     min-height: 100dvh;
     margin: 0 -1.5rem;
-
     overflow: hidden;
-
-    background: linear-gradient(
-        180deg,
-        rgb(5, 39, 103) 0%,
-        #3a0647 70%
-    );
-
+    background: linear-gradient(180deg, rgb(5, 39, 103) 0%, #3a0647 70%);
     color: #c0caf5;
 }
 
@@ -23,17 +15,8 @@
     inset: 0;
     z-index: 0;
     pointer-events: none;
-
-    background-image: linear-gradient(
-        rgba(122, 162, 247, 0.045) 1px,
-        transparent 1px
-    ),
-    linear-gradient(
-        90deg,
-        rgba(122, 162, 247, 0.045) 1px,
-        transparent 1px
-    );
-
+    background-image: linear-gradient(rgba(122, 162, 247, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(122, 162, 247, 0.045) 1px, transparent 1px);
     background-size: 100px 100px;
 }
 
@@ -42,46 +25,30 @@
     inset: 0;
     z-index: 0;
     pointer-events: none;
-
-    background: radial-gradient(
-        ellipse at 75% 40%,
-        rgba(187, 154, 247, 0.18),
-        transparent 45%
-    ),
-    radial-gradient(
-        ellipse at 20% 80%,
-        rgba(122, 162, 247, 0.12),
-        transparent 45%
-    );
+    background: radial-gradient(ellipse at 75% 40%, rgba(187, 154, 247, 0.18), transparent 45%),
+    radial-gradient(ellipse at 20% 80%, rgba(122, 162, 247, 0.12), transparent 45%);
 }
 
 .background-art {
     position: absolute;
-
     width: min(125%, 1550px);
     max-width: none;
     height: auto;
-
     top: clamp(80px, 12vh, 150px);
     right: -5%;
-
     z-index: 1;
     pointer-events: none;
-
     opacity: 0.9;
 }
 
 .home-content {
     position: relative;
     z-index: 2;
-
     box-sizing: border-box;
     padding: 25px 5%;
-
     display: flex;
     flex-direction: column;
     gap: 1rem;
-
     min-height: 100vh;
     min-height: 100dvh;
 }
@@ -123,8 +90,7 @@
 
 ::deep .home-year-planner .rz-slot {
     border-color: var(--app-slot-border);
-    /* The year view is read-only (no SlotSelect handler), so the pointer cursor and
-       any click-hover affordance are suppressed to avoid implying the cells are clickable */
+    /* Read-only view - no clickable affordance */
     cursor: default !important;
 }
 

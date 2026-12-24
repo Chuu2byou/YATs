@@ -7,7 +7,22 @@
 
     <main class="main-content">
         <article class="content px-4">
-            @Body
+            @* Catches exceptions thrown anywhere in the page content - including ones triggered
+               by a stray third-party JS callback (e.g. Radzen's internal resize handling) firing
+               while navigating between pages - and shows a recoverable error instead of letting
+               it crash the whole circuit/connection. *@
+            <ErrorBoundary @ref="errorBoundary">
+                <ChildContent>
+                    @Body
+                </ChildContent>
+                <ErrorContent>
+                    <RadzenAlert AlertStyle="AlertStyle.Danger" Variant="Variant.Flat" ShowIcon="true" class="rz-m-4">
+                        Something went wrong while rendering this page.
+                        <RadzenButton Text="Reload" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Light"
+                                      Variant="Variant.Flat" Click="@Recover" />
+                    </RadzenAlert>
+                </ErrorContent>
+            </ErrorBoundary>
         </article>
     </main>
 </div>

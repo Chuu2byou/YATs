@@ -1,3 +1,8 @@
+.calendar-scheduler-wrapper {
+    position: relative;
+    width: 100%;
+}
+
 ::deep .rz-scheduler {
     background-color: var(--app-card-bg);
     color: var(--app-text);
@@ -5,7 +10,6 @@
     border-radius: var(--app-radius-card);
     box-shadow: var(--app-card-shadow);
     overflow: hidden;
-
     height: clamp(32rem, 75vh, 60rem);
     height: clamp(32rem, 75dvh, 60rem);
 }
@@ -63,18 +67,14 @@
     }
 }
 
-/* Weekly work time progress bar. Normal document flow (no absolute positioning) - calendarLayout.js
-   moves this element to sit directly above the scheduler's weekday header row ("rz-view-header"),
-   or above the whole scheduler as a fallback. Margin/padding provide spacing to both neighbors. */
+/* Weekly progress bar - positioned above the weekday header row by calendarLayout.js */
 ::deep .week-progress-row {
     box-sizing: border-box;
     margin: 0.5rem 0.75rem;
     padding: 0.6rem 0.9rem;
-
     display: flex;
     flex-direction: column;
     gap: 0.35rem;
-
     background-color: var(--app-grid-head-bg);
     border: 1px solid var(--app-border);
     border-radius: var(--app-radius-control);

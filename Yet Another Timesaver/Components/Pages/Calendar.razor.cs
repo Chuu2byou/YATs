@@ -11,12 +11,14 @@ namespace Yet_Another_Timesaver.Components.Pages;
 /// <summary> Displays and manages time entries in a calendar </summary>
 public partial class Calendar : ComponentBase, IDisposable
 {
-    // Injected dependencies
     [Inject]
     private TimeService TimeService { get; set; } = default!;
 
     [Inject]
     private IJSRuntime JSRuntime { get; set; } = default!;
+
+    [Inject]
+    private ILogger<Calendar> Logger { get; set; } = default!;
 
     // Radzen Scheduler Predefined Variables
     private RadzenScheduler<TimeEntry> scheduler = default!;
@@ -40,24 +42,29 @@ public partial class Calendar : ComponentBase, IDisposable
     private WeekViewSettings weekViewSettings = WeekViewSettings.Default;
     private CultureInfo weekViewCulture = CreateCulture(WeekViewSettings.Default.StartDay);
 
-    // Fixed base culture for all scheduler-related formatting (day/month names), so the calendar
-    // always reads in English regardless of the ambient request culture (e.g. German)
+    // Keeps day/month names in English regardless of the app's German locale
     private static readonly CultureInfo EnglishCulture = CultureInfo.GetCultureInfo("en-US");
-
-    // The ambient culture captured before overriding it, so it can be restored once this page is left
     private CultureInfo? previousCulture;
     private CultureInfo? previousUICulture;
 
-    // Weekly work time progress
+    // Weekly work time progress (shown above the scheduler)
     private double weeklyBookedHours;
     private double weeklyTargetHours = WeekViewSettings.Default.ShouldWorkHours * 5;
     private double weeklyProgressPercent;
     private string weeklyProgressColor = "var(--tn-comment)";
 
-    // Element references used by calendarLayout.js to move the progress bar to sit directly
-    // above the scheduler's weekday header row (see OnAfterRenderAsync)
+    // Used by calendarLayout.js to position the progress bar above the weekday header row
     private ElementReference schedulerWrapperRef;
     private ElementReference progressBarRef;
+
+    // Prevents late continuations from touching the page after the user navigates away
+    private bool disposed;
+
+    // Serializes scheduler.Reload() calls, since overlapping reloads tear down/recreate Radzen's
+    // internal Appointment components more aggressively - this narrows (does not eliminate) a
+    // known Radzen.Blazor 12.1.2 bug where a stale resize callback can hit an already-disposed
+    // Appointment's DotNetObjectReference and crash the whole circuit.
+    private readonly SemaphoreSlim reloadGate = new(1, 1);
 
     // Shifts 0-based weekday index to match the Radzen Scheduler's rendered column position
     private const int DayColumnOffset = 2;
@@ -68,6 +75,7 @@ public partial class Calendar : ComponentBase, IDisposable
 
     private int SundayColumnIndex =>
         ((int)DayOfWeek.Sunday - (int)weekViewSettings.StartDay + 7) % 7 + DayColumnOffset;
+
     // Hides the Saturday and Sunday columns based on week view Settings and the selected view (1 = Week) via. wd-hide-{columnIndex} CSS class
     private string WeekendHideClass =>
         weekViewSettings.WorkWeekOnly && selectedView == 1
@@ -80,9 +88,6 @@ public partial class Calendar : ComponentBase, IDisposable
     /// <summary>
     /// before the View is rendered,we load every TimeEntry from the backend and convert them to local time,
     /// so that they are displayed correctly in the Scheduler component.
-    /// The ambient UI culture is also temporarily pinned to English here, since some of RadzenScheduler's
-    /// built-in chrome text (e.g. the "Today" button) appears to follow the ambient culture rather than
-    /// the Culture parameter passed to the component.
     /// </summary>
     protected override async Task OnInitializedAsync()
     {
@@ -104,8 +109,13 @@ public partial class Calendar : ComponentBase, IDisposable
         {
             //On first render, load the previous week view settings (starting day, WorkViewToggle and ShouldWorkHours)
             //for the Scheduler (Default Start = Monday, WorkWeekOnly = false, ShouldWorkHours = 8)
-
             weekViewSettings = await LoadWeekViewSettingsAsync();
+
+            if (disposed)
+            {
+                return;
+            }
+
             weekViewCulture = CreateCulture(weekViewSettings.StartDay);
             RecalculateWeeklyProgress();
 
@@ -113,16 +123,26 @@ public partial class Calendar : ComponentBase, IDisposable
             {
                 await scheduler.SelectView(weekView);
             }
+
             // Reload the Scheduler to properly apply and render the Settings
-            await scheduler.Reload();
+            await SafeReloadSchedulerAsync();
+
+            if (disposed)
+            {
+                return;
+            }
 
             viewReady = true;
             StateHasChanged();
         }
 
-        // Re-positions the progress bar directly above the scheduler's weekday header row on
-        // every render, since Radzen may rebuild that part of the DOM (e.g. after Reload())
-        await JSRuntime.InvokeVoidAsync("calendarLayout.position", schedulerWrapperRef, progressBarRef);
+        if (disposed)
+        {
+            return;
+        }
+
+        // Keeps the progress bar above the weekday header row after every render
+        await SafeInvokeVoidAsync("calendarLayout.position", schedulerWrapperRef, progressBarRef);
     }
 
     /// <summary>
@@ -132,11 +152,10 @@ public partial class Calendar : ComponentBase, IDisposable
     {
         selectedView = index;
         ISchedulerView? view = index switch { 0 => dayView, 1 => weekView, _ => monthView };
-
         if (view is not null)
         {
             await scheduler.SelectView(view);
-            await scheduler.Reload();
+            await SafeReloadSchedulerAsync();
         }
     }
 
@@ -146,6 +165,11 @@ public partial class Calendar : ComponentBase, IDisposable
         var result = await DialogService.OpenAsync<WeekViewSettingsDialog>("Week View Settings",
             new Dictionary<string, object?> { { "Settings", weekViewSettings } });
 
+        if (disposed)
+        {
+            return;
+        }
+
         //If the a Value inside the WeekViewSettingsDialog was changed,
         //the WeekViewSettings of the Calendar will be updated und the Scheduler will be reloaded
         if (result is WeekViewSettings updated)
@@ -154,7 +178,13 @@ public partial class Calendar : ComponentBase, IDisposable
             weekViewCulture = CreateCulture(weekViewSettings.StartDay);
             RecalculateWeeklyProgress();
             await SaveWeekViewSettingsAsync();
-            await scheduler.Reload();
+
+            if (disposed)
+            {
+                return;
+            }
+
+            await SafeReloadSchedulerAsync();
         }
     }
 
@@ -176,20 +206,20 @@ public partial class Calendar : ComponentBase, IDisposable
         catch (JSException)
         {
         }
+        catch (JSDisconnectedException)
+        {
+            // Circuit already gone, e.g. user navigated away mid-call
+        }
 
         return WeekViewSettings.Default;
     }
 
     private async Task SaveWeekViewSettingsAsync()
     {
-        var json = JsonSerializer.Serialize(weekViewSettings);
-        await JSRuntime.InvokeVoidAsync("calendarSettings.save", json);
+        await SafeInvokeVoidAsync("calendarSettings.save", JsonSerializer.Serialize(weekViewSettings));
     }
 
-    // Clones a fixed English base culture with FirstDayOfWeek overridden, since RadzenScheduler reads
-    // the week start from culture rather than a direct parameter. Using a fixed base culture (instead
-    // of cloning the ambient CultureInfo.CurrentCulture) ensures the day/month names always render in
-    // English, regardless of the app's German localization support.
+    // Clones a fixed English culture with FirstDayOfWeek overridden, since RadzenScheduler reads the week start from culture
     private static CultureInfo CreateCulture(DayOfWeek startDay)
     {
         var culture = (CultureInfo)EnglishCulture.Clone();
@@ -197,9 +227,48 @@ public partial class Calendar : ComponentBase, IDisposable
         return culture;
     }
 
-    // Recalculates how many hours have been booked for the current real-world week (Monday-Sunday)
-    // and how that compares to the weekly target (ShouldWorkHours x 5 standard work days), driving
-    // the progress bar shown above the scheduler
+    // Reloads the scheduler. Serialized via. reloadGate so overlapping calls (e.g. a settings
+    // change followed immediately by a page switch) don't compound Radzen's internal Appointment
+    // teardown/recreate churn. Tolerates a disconnected circuit and any exception from Radzen's
+    // own internal reload/layout logic - a crash here must never escape.
+    private async Task SafeReloadSchedulerAsync()
+    {
+        await reloadGate.WaitAsync();
+        try
+        {
+            if (disposed)
+            {
+                return;
+            }
+
+            await scheduler.Reload();
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Failed to reload the calendar scheduler");
+        }
+        finally
+        {
+            reloadGate.Release();
+        }
+    }
+
+    // Thin InvokeVoidAsync wrapper that swallows a disconnected circuit
+    private async Task SafeInvokeVoidAsync(string identifier, params object?[] args)
+    {
+        try
+        {
+            await JSRuntime.InvokeVoidAsync(identifier, args);
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+
+    // Recalculates this week's (Monday-Sunday) booked hours vs. the weekly target for the progress bar
     private void RecalculateWeeklyProgress()
     {
         var today = TimeService.Today;
@@ -212,7 +281,7 @@ public partial class Calendar : ComponentBase, IDisposable
             .Where(entry => entry.StartTime.Date >= monday && entry.StartTime.Date <= sunday)
             .Sum(entry => ((entry.EndTime ?? TimeService.Now) - entry.StartTime).TotalHours);
 
-        // A standard work week is assumed to span Monday-Friday, regardless of the WorkWeekOnly display toggle
+        // Assumes a standard Monday-Friday work week, regardless of the WorkWeekOnly display toggle
         weeklyTargetHours = weekViewSettings.ShouldWorkHours * 5;
 
         weeklyProgressPercent = weeklyTargetHours > 0
@@ -222,8 +291,7 @@ public partial class Calendar : ComponentBase, IDisposable
         weeklyProgressColor = CalculateProgressColor(weeklyBookedHours, weeklyTargetHours);
     }
 
-    // Calculates a Tokyo Night themed color for the weekly progress bar, mirroring the day-cell
-    // coloring used by the home page's year planner but scaled to a whole week's target
+    // Tokyo Night themed red/green scale, same logic as the home page's year planner
     private static string CalculateProgressColor(double bookedHours, double targetHours)
     {
         if (targetHours <= 0)
@@ -286,8 +354,13 @@ public partial class Calendar : ComponentBase, IDisposable
     {
         var timeBooking = await DialogService.OpenAsync<AddTimeEntryPage>("Add TimeEntry",
             new Dictionary<string, object?>
-            //As default, the Start is set to the current time and the End is set to 30 minutes later
+                //As default, the Start is set to the current time and the End is set to 30 minutes later
                 { { "Start", TimeService.Now }, { "End", TimeService.Now.AddMinutes(30) } });
+
+        if (disposed)
+        {
+            return;
+        }
 
         if (timeBooking is TimeEntry entry)
         {
@@ -300,6 +373,11 @@ public partial class Calendar : ComponentBase, IDisposable
     {
         var data = await DialogService.OpenAsync<AddTimeEntryPage>("Add TimeEntry",
             new Dictionary<string, object?> { { "Start", args.Start }, { "End", args.End } });
+
+        if (disposed)
+        {
+            return;
+        }
 
         if (data is TimeEntry entry)
         {
@@ -327,6 +405,11 @@ public partial class Calendar : ComponentBase, IDisposable
         var data = await DialogService.OpenAsync<EditTimeEntryPage>("Edit TimeEntry",
             new Dictionary<string, object?> { { "TimeEntry", copy } });
 
+        if (disposed)
+        {
+            return;
+        }
+
         switch (data)
         {
             //If the user requests to delete the TimeEntry, try to delete it from the backend and remove it from the list of TimeEntries
@@ -342,23 +425,24 @@ public partial class Calendar : ComponentBase, IDisposable
                     selectedEntry.EndTime = updatedEntry.EndTime;
                     selectedEntry.Description = updatedEntry.Description;
                 }
-
                 break;
+        }
+
+        if (disposed)
+        {
+            return;
         }
 
         //recalculate the weekly progress, since the edited/deleted entry's hours may affect this week's total
         RecalculateWeeklyProgress();
-
         //reload the Scheduler to update any changes made to the TimeEntries
-        await scheduler.Reload();
+        await SafeReloadSchedulerAsync();
     }
-
 
     private async Task OnTimeEntryMove(SchedulerAppointmentMoveEventArgs args)
     {
         // Find the dragged time entry based on data
         var draggedTimeEntry = TimeEntries.FirstOrDefault(x => x == args.Appointment?.Data);
-
         if (draggedTimeEntry is null)
         {
             return;
@@ -387,15 +471,19 @@ public partial class Calendar : ComponentBase, IDisposable
             draggedTimeEntry.EndTime = originalEnd;
         }
 
+        if (disposed)
+        {
+            return;
+        }
+
         RecalculateWeeklyProgress();
-        await scheduler.Reload();
+        await SafeReloadSchedulerAsync();
     }
 
     private async Task OnTimeEntryResize(SchedulerAppointmentResizeEventArgs args)
     {
         // Find the resized time entry based on data
         var resizedTimeEntry = TimeEntries.FirstOrDefault(x => x == args.Appointment?.Data);
-
         if (resizedTimeEntry is null)
         {
             return;
@@ -405,7 +493,7 @@ public partial class Calendar : ComponentBase, IDisposable
         if (args.End <= args.Start)
         {
             ShowError("The end time must be after the start time.");
-            await scheduler.Reload();
+            await SafeReloadSchedulerAsync();
             return;
         }
 
@@ -421,8 +509,13 @@ public partial class Calendar : ComponentBase, IDisposable
             resizedTimeEntry.EndTime = originalEnd;
         }
 
+        if (disposed)
+        {
+            return;
+        }
+
         RecalculateWeeklyProgress();
-        await scheduler.Reload();
+        await SafeReloadSchedulerAsync();
     }
 
     private async Task TryAddEntryAsync(TimeEntry entry)
@@ -431,8 +524,14 @@ public partial class Calendar : ComponentBase, IDisposable
         try
         {
             TimeEntries.Add(ToLocal(await TimeService.AddAsync(entry)));
+
+            if (disposed)
+            {
+                return;
+            }
+
             RecalculateWeeklyProgress();
-            await scheduler.Reload();
+            await SafeReloadSchedulerAsync();
         }
         catch (InvalidTimeRangeException ex)
         {
@@ -500,6 +599,8 @@ public partial class Calendar : ComponentBase, IDisposable
     // Restores the ambient culture that was active before this page pinned it to English
     public void Dispose()
     {
+        disposed = true;
+
         if (previousCulture is not null)
         {
             CultureInfo.CurrentCulture = previousCulture;
@@ -509,5 +610,7 @@ public partial class Calendar : ComponentBase, IDisposable
         {
             CultureInfo.CurrentUICulture = previousUICulture;
         }
+
+        reloadGate.Dispose();
     }
 }
