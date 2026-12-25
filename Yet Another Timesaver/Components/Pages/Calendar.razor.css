@@ -1,3 +1,7 @@
+.calendar-scheduler-wrapper {
+    position: relative;
+    width: 100%;
+}
 
 ::deep .rz-scheduler {
     background-color: var(--app-card-bg);
@@ -6,11 +10,9 @@
     border-radius: var(--app-radius-card);
     box-shadow: var(--app-card-shadow);
     overflow: hidden;
-
     height: clamp(32rem, 75vh, 60rem);
     height: clamp(32rem, 75dvh, 60rem);
 }
-
 
 ::deep .app-page--full .rz-scheduler {
     height: 100vh;
@@ -20,13 +22,11 @@
     box-shadow: none;
 }
 
-
 ::deep :is(.rz-scheduler-header, .rz-view-header) {
     background-color: var(--app-grid-head-bg);
     color: var(--app-muted);
     border-color: var(--app-border);
 }
-
 
 ::deep .rz-slot {
     border-color: var(--app-slot-border);
@@ -35,7 +35,6 @@
 ::deep .rz-today {
     background-color: var(--app-today-bg);
 }
-
 
 ::deep .rz-event {
     border-radius: 0.5rem;
@@ -52,7 +51,6 @@
     text-overflow: ellipsis;
 }
 
-
 ::deep .rz-event * {
     white-space: nowrap;
     overflow: hidden;
@@ -67,4 +65,38 @@
     ::deep .rz-scheduler {
         height: clamp(28rem, 70dvh, 50rem);
     }
+}
+
+/* Weekly progress bar - positioned above the weekday header row by calendarLayout.js */
+::deep .week-progress-row {
+    box-sizing: border-box;
+    margin: 0.5rem 0.75rem;
+    padding: 0.6rem 0.9rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    background-color: var(--app-grid-head-bg);
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius-control);
+}
+
+::deep .week-progress-header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.8rem;
+    color: var(--app-muted);
+}
+
+::deep .week-progress-track {
+    width: 100%;
+    height: 0.5rem;
+    border-radius: 999px;
+    background-color: var(--app-grid-row-border);
+    overflow: hidden;
+}
+
+::deep .week-progress-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.3s ease, background-color 0.3s ease;
 }
